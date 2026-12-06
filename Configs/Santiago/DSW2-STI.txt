@@ -1,0 +1,333 @@
+enable
+configure terminal
+!
+! ============================================================
+!  DSW2-STI  -  Nexa Technology  (nexatech.com.do)
+! ============================================================
+hostname DSW2-STI
+no ip domain-lookup
+ip domain-name nexatech.com.do
+service password-encryption
+service timestamps debug datetime msec localtime
+service timestamps log datetime msec localtime
+clock timezone AST -4
+enable secret Nexa@Cisco2026
+username admin privilege 15 secret Nexa@Admin2026
+no ip http server
+no ip http secure-server
+banner motd #
+*****************************************************
+ NEXA TECHNOLOGY - ACCESO RESTRINGIDO
+ Solo personal autorizado. Toda actividad es monitoreada.
+*****************************************************
+#
+! --- AAA con RADIUS y usuario local de respaldo ---
+aaa new-model
+radius server RAD-SECOPS
+ address ipv4 172.16.26.12 auth-port 1812 acct-port 1813
+ key Nexa-Radius-2026
+aaa authentication login default group radius local
+aaa authentication login CONSOLA local
+aaa authorization exec default group radius local if-authenticated
+! --- SSHv2 ---
+ip ssh version 2
+ip ssh time-out 60
+ip ssh authentication-retries 3
+ip access-list standard ACL-VTY
+ remark Solo VLAN de TI y de Gestion (las 3 sedes)
+ permit 172.16.25.0 0.0.0.255
+ permit 172.16.45.0 0.0.0.255
+ permit 172.16.65.128 0.0.0.63
+ permit 172.16.26.32 0.0.0.31
+ permit 172.16.46.0 0.0.0.31
+ permit 172.16.65.192 0.0.0.15
+ deny any log
+!
+line con 0
+ login authentication CONSOLA
+ exec-timeout 5 0
+ logging synchronous
+line vty 0 4
+ access-class ACL-VTY in
+ transport input ssh
+ login authentication default
+ exec-timeout 5 0
+ logging synchronous
+!
+! --- Administracion: CDP/LLDP, NTP, Syslog, SNMP y respaldo a TFTP ---
+cdp run
+lldp run
+ntp server 172.16.26.12 prefer
+logging buffered 16384
+logging host 172.16.26.12
+logging trap informational
+ip access-list standard ACL-SNMP
+ permit host 172.16.26.12
+ permit 172.16.25.0 0.0.0.255
+ permit 172.16.45.0 0.0.0.255
+ permit 172.16.65.128 0.0.0.63
+ deny any
+snmp-server community NexaRO-2026 RO ACL-SNMP
+snmp-server location Sucursal Santiago
+snmp-server contact ti@nexatech.com.do
+snmp-server host 172.16.26.12 version 2c NexaRO-2026
+snmp-server enable traps snmp linkdown linkup
+archive
+ path tftp://172.16.26.12/NEXA/$h
+ write-memory
+ time-period 1440
+!
+ip routing
+!
+! --- Rapid PVST+ con raiz alineada al HSRP activo ---
+spanning-tree mode rapid-pvst
+spanning-tree extend system-id
+spanning-tree vlan 15,30,70 priority 4096
+spanning-tree vlan 10,20,50,99 priority 8192
+!
+! --- VLAN ---
+vtp mode transparent
+vlan 10
+ name CALL-CENTER
+vlan 15
+ name VOZ
+vlan 20
+ name VENTAS
+vlan 30
+ name ADMINISTRACION
+vlan 50
+ name TI
+vlan 70
+ name SOPORTE
+vlan 99
+ name GESTION
+vlan 666
+ name PARKING
+vlan 999
+ name NATIVA
+!
+! --- ACL de politica entre VLAN (extendida, cerca del origen) ---
+ip access-list extended ACL-USUARIOS-IN
+ remark Retorno de trafico iniciado por TI
+ permit tcp any any established
+ permit icmp any any echo-reply
+ remark Gerencia solo accesible desde TI
+ deny ip any 172.16.24.0 0.0.0.255
+ remark Redes de TI no accesibles desde usuarios
+ deny ip any 172.16.25.0 0.0.0.255
+ deny ip any 172.16.45.0 0.0.0.255
+ deny ip any 172.16.65.128 0.0.0.63
+ remark Redes de gestion no accesibles desde usuarios
+ deny ip any 172.16.26.32 0.0.0.31
+ deny ip any 172.16.46.0 0.0.0.31
+ deny ip any 172.16.65.192 0.0.0.15
+ permit ip any any
+!
+! --- DHCP local (reparto 50/50 entre DSW1 y DSW2) ---
+ip dhcp excluded-address 172.16.32.1 172.16.33.255
+ip dhcp excluded-address 172.16.36.1 172.16.37.255
+ip dhcp excluded-address 172.16.40.1 172.16.40.255
+ip dhcp excluded-address 172.16.42.1 172.16.42.255
+ip dhcp excluded-address 172.16.44.1 172.16.44.127
+ip dhcp excluded-address 172.16.45.1 172.16.45.127
+ip dhcp pool STI-VLAN10
+ network 172.16.32.0 255.255.252.0
+ default-router 172.16.32.1
+ dns-server 172.16.26.10
+ domain-name nexatech.com.do
+ lease 0 8
+ip dhcp pool STI-VLAN15
+ network 172.16.36.0 255.255.252.0
+ default-router 172.16.36.1
+ dns-server 172.16.26.10
+ domain-name nexatech.com.do
+ lease 0 8
+ip dhcp pool STI-VLAN20
+ network 172.16.40.0 255.255.254.0
+ default-router 172.16.40.1
+ dns-server 172.16.26.10
+ domain-name nexatech.com.do
+ lease 0 8
+ip dhcp pool STI-VLAN30
+ network 172.16.42.0 255.255.254.0
+ default-router 172.16.42.1
+ dns-server 172.16.26.10
+ domain-name nexatech.com.do
+ lease 0 8
+ip dhcp pool STI-VLAN70
+ network 172.16.44.0 255.255.255.0
+ default-router 172.16.44.1
+ dns-server 172.16.26.10
+ domain-name nexatech.com.do
+ lease 0 8
+ip dhcp pool STI-VLAN50
+ network 172.16.45.0 255.255.255.0
+ default-router 172.16.45.1
+ dns-server 172.16.26.10
+ domain-name nexatech.com.do
+ lease 0 8
+!
+! --- Enlace routed hacia R-STI ---
+interface Ethernet0/0
+ description HACIA-R-STI
+ no switchport
+ ip address 172.16.46.38 255.255.255.252
+ ip ospf network point-to-point
+ ip ospf cost 10
+ ip ospf message-digest-key 1 md5 Nexa-OSPF-2026
+ no shutdown
+!
+! --- EtherChannel LACP entre switches de distribucion ---
+interface Ethernet0/1
+ description EtherChannel-hacia-DSW1
+ switchport
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,15,20,30,50,70,99,999
+ switchport nonegotiate
+ channel-protocol lacp
+ channel-group 1 mode active
+ no shutdown
+!
+interface Ethernet0/2
+ description EtherChannel-hacia-DSW1
+ switchport
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,15,20,30,50,70,99,999
+ switchport nonegotiate
+ channel-protocol lacp
+ channel-group 1 mode active
+ no shutdown
+!
+interface Port-channel1
+ description EtherChannel-DSW1-DSW2
+ switchport
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,15,20,30,50,70,99,999
+ switchport nonegotiate
+ no shutdown
+!
+! --- Troncales hacia acceso (Root Guard) ---
+interface Ethernet0/3
+ description ASW1-STI e0/1
+ switchport
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,15,20,50,99,999
+ switchport nonegotiate
+ spanning-tree guard root
+ no shutdown
+!
+interface Ethernet1/0
+ description ASW2-STI e0/1
+ switchport
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 30,70,99,999
+ switchport nonegotiate
+ spanning-tree guard root
+ no shutdown
+!
+! --- Puertos sin uso: apagados y en VLAN de estacionamiento ---
+interface range Ethernet1/1 - 3
+ description SIN-USO
+ switchport mode access
+ switchport access vlan 666
+ switchport nonegotiate
+ shutdown
+!
+! --- SVI + HSRP v2 (balanceo por VLAN, preempt) ---
+interface Vlan10
+ description CALL-CENTER
+ ip address 172.16.32.3 255.255.252.0
+ ip access-group ACL-USUARIOS-IN in
+ standby version 2
+ standby 10 ip 172.16.32.1
+ standby 10 priority 100
+ standby 10 preempt
+ standby 10 authentication md5 key-string Nexa-HSRP-2026
+ no shutdown
+!
+interface Vlan15
+ description VOZ
+ ip address 172.16.36.3 255.255.252.0
+ ip access-group ACL-USUARIOS-IN in
+ standby version 2
+ standby 15 ip 172.16.36.1
+ standby 15 priority 110
+ standby 15 preempt
+ standby 15 authentication md5 key-string Nexa-HSRP-2026
+ no shutdown
+!
+interface Vlan20
+ description VENTAS
+ ip address 172.16.40.3 255.255.254.0
+ ip access-group ACL-USUARIOS-IN in
+ standby version 2
+ standby 20 ip 172.16.40.1
+ standby 20 priority 100
+ standby 20 preempt
+ standby 20 authentication md5 key-string Nexa-HSRP-2026
+ no shutdown
+!
+interface Vlan30
+ description ADMINISTRACION
+ ip address 172.16.42.3 255.255.254.0
+ ip access-group ACL-USUARIOS-IN in
+ standby version 2
+ standby 30 ip 172.16.42.1
+ standby 30 priority 110
+ standby 30 preempt
+ standby 30 authentication md5 key-string Nexa-HSRP-2026
+ no shutdown
+!
+interface Vlan50
+ description TI
+ ip address 172.16.45.3 255.255.255.0
+ standby version 2
+ standby 50 ip 172.16.45.1
+ standby 50 priority 100
+ standby 50 preempt
+ standby 50 authentication md5 key-string Nexa-HSRP-2026
+ no shutdown
+!
+interface Vlan70
+ description SOPORTE
+ ip address 172.16.44.3 255.255.255.0
+ ip access-group ACL-USUARIOS-IN in
+ standby version 2
+ standby 70 ip 172.16.44.1
+ standby 70 priority 110
+ standby 70 preempt
+ standby 70 authentication md5 key-string Nexa-HSRP-2026
+ no shutdown
+!
+interface Vlan99
+ description GESTION
+ ip address 172.16.46.3 255.255.255.224
+ standby version 2
+ standby 99 ip 172.16.46.1
+ standby 99 priority 100
+ standby 99 preempt
+ standby 99 authentication md5 key-string Nexa-HSRP-2026
+ no shutdown
+!
+! --- OSPFv2 area 1 ---
+router ospf 1
+ router-id 2.2.2.3
+ auto-cost reference-bandwidth 1000
+ passive-interface default
+ no passive-interface Ethernet0/0
+ network 172.16.32.0 0.0.31.255 area 1
+ area 1 authentication message-digest
+!
+crypto key generate rsa modulus 2048
+end
+write memory

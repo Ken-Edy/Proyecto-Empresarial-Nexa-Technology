@@ -1,0 +1,62 @@
+# =====================================================================
+#  SRV-APPS  -  172.16.26.11/27  -  Web (Apache) + Correo (Postfix/Dovecot)
+#  Conectado por eth1 al DCSW-HQ e0/3 (VLAN 60). Publicado a Internet como 133.0.0.3 (NAT estatica en R-HQ)
+# =====================================================================
+
+# --- 1) Red (netplan) ---
+network:
+  version: 2
+  ethernets:
+    eth1:
+      addresses: [172.16.26.11/27]
+      routes:
+        - to: default
+          via: 172.16.26.1
+      nameservers:
+        addresses: [172.16.26.10]
+
+# --- 2) Paquetes ---
+sudo apt update && sudo apt install -y apache2 postfix dovecot-imapd dovecot-pop3d mailutils
+
+# --- 3) WEB: /var/www/html/index.html  (completa los nombres del equipo) ---
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Nexa Technology</title>
+<style>body{font-family:Arial;margin:0;color:#222}header{background:#0b3d91;color:#fff;padding:30px}
+section{padding:20px 40px}h2{color:#0b3d91}.eq{display:flex;gap:20px;flex-wrap:wrap}
+.card{border:1px solid #ccc;border-radius:8px;padding:12px;width:220px}</style></head>
+<body>
+<header><h1>Nexa Technology</h1><p>www.nexatech.com.do - Integradora de TI, Republica Dominicana</p></header>
+<section><h2>Quienes somos</h2><p>Somos un equipo de ingenieros que disena, implementa y asegura redes empresariales
+multisede: redundantes, administrables y preparadas para crecer.</p></section>
+<section><h2>Mision</h2><p>[Escribe la mision del grupo]</p><h2>Vision</h2><p>[Escribe la vision]</p>
+<h2>Valores</h2><p>[Escribe los valores]</p></section>
+<section><h2>Nuestro equipo</h2><div class="eq">
+<div class="card"><b>Luis Alexander Mancebo Alberto</b><br>[Rol / dominio tecnico]</div>
+<div class="card"><b>[Integrante 2]</b><br>[Rol]</div><div class="card"><b>[Integrante 3]</b><br>[Rol]</div>
+<div class="card"><b>[Integrante 4]</b><br>[Rol]</div><div class="card"><b>[Integrante 5]</b><br>[Rol]</div>
+</div></section></body></html>
+
+sudo systemctl restart apache2 && sudo systemctl enable apache2
+
+# --- 4) CORREO: una cuenta por integrante (cuentas de sistema) ---
+sudo postconf -e "myhostname = mail.nexatech.com.do"
+sudo postconf -e "mydomain = nexatech.com.do"
+sudo postconf -e "myorigin = \$mydomain"
+sudo postconf -e "inet_interfaces = all"
+sudo postconf -e "mydestination = \$myhostname, \$mydomain, localhost"
+sudo postconf -e "mynetworks = 127.0.0.0/8 172.16.0.0/16"
+sudo postconf -e "home_mailbox = Maildir/"
+echo "mail_location = maildir:~/Maildir" | sudo tee /etc/dovecot/conf.d/99-nexa.conf
+echo "disable_plaintext_auth = no"      | sudo tee -a /etc/dovecot/conf.d/99-nexa.conf
+# cuentas (cambia los nombres):
+for u in luis integrante2 integrante3 integrante4 integrante5; do
+  sudo adduser --disabled-password --gecos "" $u
+  echo "$u:Nexa@Mail2026" | sudo chpasswd
+done
+sudo systemctl restart postfix dovecot && sudo systemctl enable postfix dovecot
+
+# --- 5) Pruebas ---
+curl -I http://localhost                       # 200 OK
+echo "prueba" | mail -s "Prueba Nexa" luis@nexatech.com.do
+# desde un cliente: cliente de correo con IMAP mail.nexatech.com.do:143 / SMTP mail.nexatech.com.do:25
+# desde R-ISP (Internet simulado):  telnet 133.0.0.3 80    -> debe conectar (NAT estatica)

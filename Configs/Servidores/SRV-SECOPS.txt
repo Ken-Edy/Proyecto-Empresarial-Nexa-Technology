@@ -1,0 +1,87 @@
+# =====================================================================
+#  SRV-SECOPS  -  172.16.26.12/27  -  RADIUS + NFS + Syslog + NTP + SNMP + TFTP
+#  Conectado por eth1 al DCSW-HQ e1/0 (VLAN 60)
+# =====================================================================
+
+# --- 1) Red (netplan) ---
+network:
+  version: 2
+  ethernets:
+    eth1:
+      addresses: [172.16.26.12/27]
+      routes:
+        - to: default
+          via: 172.16.26.1
+      nameservers:
+        addresses: [172.16.26.10]
+
+# --- 2) Paquetes ---
+sudo apt update && sudo apt install -y freeradius rsyslog chrony snmpd snmp tftpd-hpa nfs-kernel-server
+
+# --- 3) RADIUS (FreeRADIUS): /etc/freeradius/3.0/clients.conf (agregar al final) ---
+client NEXA-EQUIPOS {
+    ipaddr = 172.16.0.0/16
+    secret = Nexa-Radius-2026
+    shortname = nexa-red
+}
+
+# --- /etc/freeradius/3.0/users  (arriba del archivo: un usuario por integrante + admin de respaldo) ---
+admin        Cleartext-Password := "Nexa@Admin2026"
+             Service-Type = Administrative-User,
+             Cisco-AVPair = "shell:priv-lvl=15"
+luis         Cleartext-Password := "Nexa@Luis2026"
+             Service-Type = Administrative-User,
+             Cisco-AVPair = "shell:priv-lvl=15"
+integrante2  Cleartext-Password := "Nexa@Int2-2026"
+             Service-Type = Administrative-User,
+             Cisco-AVPair = "shell:priv-lvl=15"
+integrante3  Cleartext-Password := "Nexa@Int3-2026"
+             Service-Type = Administrative-User,
+             Cisco-AVPair = "shell:priv-lvl=15"
+integrante4  Cleartext-Password := "Nexa@Int4-2026"
+             Service-Type = Administrative-User,
+             Cisco-AVPair = "shell:priv-lvl=15"
+integrante5  Cleartext-Password := "Nexa@Int5-2026"
+             Service-Type = Administrative-User,
+             Cisco-AVPair = "shell:priv-lvl=15"
+
+sudo systemctl restart freeradius && sudo systemctl enable freeradius
+# prueba local:  radtest luis Nexa@Luis2026 127.0.0.1 0 testing123   (usa el secret de localhost de clients.conf)
+# IMPORTANTE: 'admin' debe existir en RADIUS; si no, con RADIUS arriba los equipos rechazan al admin local.
+
+# --- 4) NFS: un directorio por integrante ---
+sudo mkdir -p /srv/nfs/nexa/{luis,integrante2,integrante3,integrante4,integrante5}
+sudo chmod -R 775 /srv/nfs/nexa
+echo "/srv/nfs/nexa 172.16.0.0/16(rw,sync,no_subtree_check)" | sudo tee -a /etc/exports
+sudo exportfs -ra && sudo systemctl restart nfs-kernel-server
+# cliente:  sudo mount -t nfs 172.16.26.12:/srv/nfs/nexa /mnt
+
+# --- 5) SYSLOG: /etc/rsyslog.conf (descomentar) ---
+module(load="imudp")
+input(type="imudp" port="514")
+# /etc/rsyslog.d/10-nexa.conf
+$template NexaFmt,"/var/log/nexa/%HOSTNAME%.log"
+:fromhost-ip, startswith, "172.16." ?NexaFmt
+& stop
+sudo mkdir -p /var/log/nexa && sudo systemctl restart rsyslog
+
+# --- 6) NTP (chrony): /etc/chrony/chrony.conf (agregar) ---
+local stratum 8
+allow 172.16.0.0/16
+sudo systemctl restart chrony && sudo systemctl enable chrony
+# (si hay Internet, deja los 'pool' por defecto; si no, 'local stratum 8' hace que sea la fuente del laboratorio)
+
+# --- 7) SNMP: /etc/snmp/snmpd.conf (agregar) ---
+agentaddress udp:161
+rocommunity NexaRO-2026 172.16.0.0/16
+sudo systemctl restart snmpd
+# consulta a un equipo:  snmpwalk -v2c -c NexaRO-2026 172.16.26.34 sysName      (debe responder; ACL-SNMP permite este servidor)
+
+# --- 8) TFTP: /etc/default/tftpd-hpa ---
+TFTP_USERNAME="tftp"
+TFTP_DIRECTORY="/srv/tftp"
+TFTP_ADDRESS="0.0.0.0:69"
+TFTP_OPTIONS="--secure --create"
+sudo mkdir -p /srv/tftp/NEXA && sudo chmod -R 777 /srv/tftp
+sudo systemctl restart tftpd-hpa && sudo systemctl enable tftpd-hpa
+# prueba desde un router:  copy running-config tftp://172.16.26.12/NEXA/prueba-r-hq.cfg

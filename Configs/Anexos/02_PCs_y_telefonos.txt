@@ -1,0 +1,25 @@
+PCs y telefonos (nodos Linux con eth0). Todos reciben IP por DHCP; no hay que configurar IP fija.
+Para pedirla:  sudo dhclient -v eth0      (o 'sudo dhclient -r eth0 && sudo dhclient eth0')
+
+Nodo           Switch / puerto            VLAN  Subred esperada       Gateway esperado   DHCP
+PC-HQ-CC       ASW1-HQ e0/2               10    172.16.0.0/21         172.16.0.1         SRV-INFRA (relay)
+TEL-HQ-VOZ     ASW1-HQ e0/3               15    172.16.8.0/21         172.16.8.1         SRV-INFRA (relay)
+PC-HQ-VNT      ASW1-HQ e1/0               20    172.16.16.0/22        172.16.16.1        SRV-INFRA (relay)
+PC-HQ-SOP      ASW1-HQ e1/1               70    172.16.22.0/23        172.16.22.1        SRV-INFRA (relay)
+PC-HQ-TI       ASW1-HQ e1/2               50    172.16.25.0/24        172.16.25.1        SRV-INFRA (relay)
+PC-HQ-ADM      ASW2-HQ e0/2               30    172.16.20.0/23        172.16.20.1        SRV-INFRA (relay)
+PC-HQ-GER      ASW2-HQ e0/3               40    172.16.24.0/24        172.16.24.1        SRV-INFRA (relay)
+PC-STI-CC      ASW1-STI e0/2              10    172.16.32.0/22        172.16.32.1        DSW1/DSW2-STI
+TEL-STI-VOZ    ASW1-STI e0/3              15    172.16.36.0/22        172.16.36.1        DSW1/DSW2-STI
+PC-STI-VNT     ASW1-STI e1/0              20    172.16.40.0/23        172.16.40.1        DSW1/DSW2-STI
+PC-STI-TI      ASW1-STI e1/1              50    172.16.45.0/24        172.16.45.1        DSW1/DSW2-STI
+PC-STI-ADM     ASW2-STI e0/2              30    172.16.42.0/23        172.16.42.1        DSW1/DSW2-STI
+PC-STI-SOP     ASW2-STI e0/3              70    172.16.44.0/24        172.16.44.1        DSW1/DSW2-STI
+PC-ROM-OFI     ASW1-ROM e0/3              30    172.16.64.0/24        172.16.64.1        R-ROM
+PC-ROM-TI      ASW1-ROM e1/0              50    172.16.65.128/26      172.16.65.129      R-ROM
+PC-ROM-VNT     ASW2-ROM e0/3              20    172.16.65.0/25        172.16.65.1        R-ROM
+
+Servidores (IP fija en eth1, ver archivos de Servidores/):
+SRV-INFRA 172.16.26.10/27 | SRV-APPS 172.16.26.11/27 | SRV-SECOPS 172.16.26.12/27 | gateway 172.16.26.1
+
+Si tus nodos son VPCS en vez de Linux:  ip dhcp   (en cada VPCS)

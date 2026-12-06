@@ -1,0 +1,31 @@
+enable
+configure terminal
+!
+! ===== R-ISP (Internet simulado) =====
+hostname R-ISP
+no ip domain-lookup
+enable secret Nexa@Cisco2026
+service timestamps log datetime msec localtime
+interface Loopback0
+ description INTERNET-8.8.8.8
+ ip address 8.8.8.8 255.255.255.255
+interface Ethernet0/0
+ description HACIA-R-HQ
+ ip address 133.0.0.1 255.255.255.248
+ no shutdown
+interface Ethernet0/1
+ description HACIA-R-STI
+ ip address 133.0.0.9 255.255.255.252
+ no shutdown
+interface Ethernet0/2
+ description HACIA-R-ROM
+ ip address 133.0.0.13 255.255.255.252
+ no shutdown
+line con 0
+ logging synchronous
+ exec-timeout 0 0
+line vty 0 4
+ password Nexa@Cisco2026
+ login
+end
+write memory

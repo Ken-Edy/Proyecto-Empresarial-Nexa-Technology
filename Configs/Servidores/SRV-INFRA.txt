@@ -1,0 +1,123 @@
+# =====================================================================
+#  SRV-INFRA  -  172.16.26.10/27  -  DNS (bind9) + DHCP (isc-dhcp-server)
+#  Conectado por eth1 al DCSW-HQ e0/2 (VLAN 60). Gateway: 172.16.26.1 (VIP HSRP)
+#  Pensado para Ubuntu/Debian. Si el nodo no tiene Internet, usa una imagen con los paquetes ya instalados.
+# =====================================================================
+
+# --- 1) Red (Ubuntu con netplan: /etc/netplan/01-nexa.yaml) ---
+network:
+  version: 2
+  ethernets:
+    eth1:
+      addresses: [172.16.26.10/27]
+      routes:
+        - to: default
+          via: 172.16.26.1
+      nameservers:
+        addresses: [172.16.26.10]
+# luego:  sudo netplan apply
+# (alternativa temporal)  sudo ip addr add 172.16.26.10/27 dev eth1 ; sudo ip link set eth1 up ; sudo ip route add default via 172.16.26.1
+
+# --- 2) Paquetes ---
+sudo apt update && sudo apt install -y bind9 bind9-utils dnsutils isc-dhcp-server
+
+# --- 3) DNS: /etc/bind/named.conf.local ---
+zone "nexatech.com.do" {
+    type master;
+    file "/etc/bind/db.nexatech.com.do";
+};
+
+# --- /etc/bind/named.conf.options (fragmento) ---
+options {
+    directory "/var/cache/bind";
+    listen-on { 172.16.26.10; 127.0.0.1; };
+    allow-query { 172.16.0.0/16; localhost; };
+    recursion yes;
+    allow-recursion { 172.16.0.0/16; localhost; };
+    forwarders { 8.8.8.8; };
+    dnssec-validation no;
+};
+
+# --- /etc/bind/db.nexatech.com.do ---
+$TTL 86400
+@   IN SOA ns1.nexatech.com.do. admin.nexatech.com.do. ( 2026120301 3600 900 604800 86400 )
+@       IN NS   ns1.nexatech.com.do.
+@       IN MX   10 mail.nexatech.com.do.
+@       IN A    172.16.26.11
+ns1     IN A    172.16.26.10
+dhcp    IN A    172.16.26.10
+www     IN A    172.16.26.11
+mail    IN A    172.16.26.11
+radius  IN A    172.16.26.12
+syslog  IN A    172.16.26.12
+ntp     IN A    172.16.26.12
+tftp    IN A    172.16.26.12
+nfs     IN A    172.16.26.12
+r-hq     IN A   172.16.26.65
+dsw1-hq  IN A   172.16.26.34
+dsw2-hq  IN A   172.16.26.35
+asw1-hq  IN A   172.16.26.36
+asw2-hq  IN A   172.16.26.37
+dcsw-hq  IN A   172.16.26.38
+r-sti    IN A   172.16.46.33
+dsw1-sti IN A   172.16.46.2
+dsw2-sti IN A   172.16.46.3
+asw1-sti IN A   172.16.46.4
+asw2-sti IN A   172.16.46.5
+r-rom    IN A   172.16.65.193
+asw1-rom IN A   172.16.65.194
+asw2-rom IN A   172.16.65.195
+
+# validar y reiniciar:
+sudo named-checkconf && sudo named-checkzone nexatech.com.do /etc/bind/db.nexatech.com.do
+sudo systemctl restart bind9 && sudo systemctl enable bind9
+
+# --- 4) DHCP: /etc/default/isc-dhcp-server ---
+INTERFACESv4="eth1"
+
+# --- /etc/dhcp/dhcpd.conf  (HQ: las VLAN llegan por ip helper-address de DSW1/DSW2) ---
+authoritative;
+default-lease-time 28800;
+max-lease-time 86400;
+option domain-name "nexatech.com.do";
+option domain-name-servers 172.16.26.10;
+
+subnet 172.16.26.0 netmask 255.255.255.224 { }   # VLAN 60 (red propia del servidor, sin reparto)
+
+subnet 172.16.0.0 netmask 255.255.248.0 {   # VLAN 10 CALL-CENTER
+  range 172.16.0.11 172.16.7.254;
+  option routers 172.16.0.1;
+}
+subnet 172.16.8.0 netmask 255.255.248.0 {   # VLAN 15 VOZ
+  range 172.16.8.11 172.16.15.254;
+  option routers 172.16.8.1;
+}
+subnet 172.16.16.0 netmask 255.255.252.0 {   # VLAN 20 VENTAS
+  range 172.16.16.11 172.16.19.254;
+  option routers 172.16.16.1;
+}
+subnet 172.16.20.0 netmask 255.255.254.0 {   # VLAN 30 ADMINISTRACION
+  range 172.16.20.11 172.16.21.254;
+  option routers 172.16.20.1;
+}
+subnet 172.16.24.0 netmask 255.255.255.0 {   # VLAN 40 GERENCIA
+  range 172.16.24.11 172.16.24.254;
+  option routers 172.16.24.1;
+}
+subnet 172.16.25.0 netmask 255.255.255.0 {   # VLAN 50 TI
+  range 172.16.25.11 172.16.25.254;
+  option routers 172.16.25.1;
+}
+subnet 172.16.22.0 netmask 255.255.254.0 {   # VLAN 70 SOPORTE
+  range 172.16.22.11 172.16.23.254;
+  option routers 172.16.22.1;
+}
+
+# arrancar:
+sudo dhcpd -t -cf /etc/dhcp/dhcpd.conf
+sudo systemctl restart isc-dhcp-server && sudo systemctl enable isc-dhcp-server
+
+# --- 5) Pruebas ---
+dig @172.16.26.10 www.nexatech.com.do +short          # debe devolver 172.16.26.11
+sudo systemctl status isc-dhcp-server
+sudo tail -f /var/log/syslog | grep dhcpd
