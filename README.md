@@ -11,6 +11,16 @@
 
 ---
 
+## Índice Rápido
+
+* [Descripción del Proyecto](#descripción-del-proyecto)
+* [Topología e Inventario de Nodos](#topología-lógica-y-física-pnetlab)
+* [Directorio y Acceso Directo a Carpetas](#directorio-y-acceso-directo-a-carpetas)
+* [Puesta en Marcha y Automatización](#puesta-en-marcha-y-automatización)
+* [Equipo de Ingeniería](#equipo-de-ingeniería--nexa-technology)
+
+---
+
 ## Descripción del Proyecto
 
 **Nexa Technology** diseñó e implementó una infraestructura de red corporativa multisitio que interconecta la sede central en **Santo Domingo (HQ)** con las sucursales de **Santiago** y **La Romana**, además de una salida simulada hacia Internet (`R-ISP`). 
@@ -82,20 +92,26 @@ La arquitectura responde a cinco requerimientos operativos:
 
 ---
 
-## Navegación del Repositorio
+## Directorio y Acceso Directo a Carpetas
 
-```text
-.
-├── Configs/
-│   ├── HQ/           # Configuraciones Cisco IOS de Santo Domingo (R-HQ, DSW1/2, ASW1/2, DCSW)
-│   ├── Santiago/     # Configuraciones Cisco IOS de Santiago (R-STI, DSW1/2, ASW1/2)
-│   ├── LaRomana/     # Configuraciones Cisco IOS de La Romana (R-ROM, ASW1/2)
-│   ├── ISP/          # Configuración del router proveedor (R-ISP)
-│   ├── Servidores/   # Despliegue de servicios en Linux (SRV-INFRA, SRV-APPS, SRV-SECOPS)
-│   └── Anexos/       # Matriz de direccionamiento de endpoints y script Python Netmiko
-├── Evidencias/       # Capturas de validación agrupadas por sede (HQ, STI, ROM, SRV-SECOPS, Topología)
-└── Lab/              # Topología exportada de PNETLab lista para importar
-```
+Haz clic en cualquiera de las secciones para navegar directamente a los archivos del repositorio:
+
+| Carpeta / Subcarpeta | Acceso Directo | Contenido Principal |
+| :--- | :--- | :--- |
+| **Configuraciones (General)** | [`Configs/`](Configs/) | Directorio raíz con todas las configuraciones y scripts del proyecto |
+| ↳ **Sede Central (HQ)** | [`Configs/HQ/`](Configs/HQ/) | `R-HQ.txt`, `DSW1-HQ.txt`, `DSW2-HQ.txt`, `ASW1-HQ.txt`, `ASW2-HQ.txt`, `DCSW-HQ.txt` |
+| ↳ **Sucursal Santiago** | [`Configs/Santiago/`](Configs/Santiago/) | `R-STI.txt`, `DSW1-STI.txt`, `DSW2-STI.txt`, `ASW1-STI.txt`, `ASW2-STI.txt` |
+| ↳ **Sucursal La Romana** | [`Configs/LaRomana/`](Configs/LaRomana/) | `R-ROM.txt`, `ASW1-ROM.txt`, `ASW2-ROM.txt` |
+| ↳ **Proveedor ISP** | [`Configs/ISP/`](Configs/ISP/) | [`R-ISP.txt`](Configs/ISP/R-ISP.txt) (simulación WAN e Internet `8.8.8.8`) |
+| ↳ **Servidores Linux** | [`Configs/Servidores/`](Configs/Servidores/) | [`SRV-INFRA.txt`](Configs/Servidores/SRV-INFRA.txt), [`SRV-APPS.txt`](Configs/Servidores/SRV-APPS.txt), [`SRV-SECOPS.txt`](Configs/Servidores/SRV-SECOPS.txt) |
+| ↳ **Anexos y Automatización** | [`Configs/Anexos/`](Configs/Anexos/) | [`02_PCs_y_telefonos.txt`](Configs/Anexos/02_PCs_y_telefonos.txt) y [`03_respaldo_nexa.py`](Configs/Anexos/03_respaldo_nexa.py) |
+| **Evidencias de Validación** | [`Evidencias/`](Evidencias/) | Capturas de verificación (`show` commands, túneles, NAT, ACLs y `ping`) |
+| ↳ **Capturas HQ** | [`Evidencias/HQ/`](Evidencias/HQ/) | Validación de `R-HQ`, `DSW1-HQ`, `DSW2-HQ`, `ASW1-HQ`, `PC-HQ-ADM`, `PC-HQ-TI` |
+| ↳ **Capturas Santiago** | [`Evidencias/STI/`](Evidencias/STI/) | Validación de `R-STI`, `DSW1-STI` y `PC-STI-ADM` |
+| ↳ **Capturas La Romana** | [`Evidencias/ROM/`](Evidencias/ROM/) | Validación de `R-ROM` y subinterfaces ROAS |
+| ↳ **Capturas Servidor SecOps** | [`Evidencias/SRV-SECOPS/`](Evidencias/SRV-SECOPS/) | Ejecución de auditoría SSH/AAA y respaldos TFTP/NFS |
+| ↳ **Vista de Topología** | [`Evidencias/Topología/`](Evidencias/Topología/) | [`Topología Empresarial - Nexa Technology.png`](Evidencias/Topología/Topología%20Empresarial%20-%20Nexa%20Technology.png) |
+| **Laboratorio PNETLab** | [`Lab/`](Lab/) | Topología exportada lista para importar: [`_Exports_pnetlab_export-20261206-014234.zip`](Lab/_Exports_pnetlab_export-20261206-014234.zip) |
 
 ---
 
